@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+server/data/*.json
+server/data/*.tmp
+.DS_Store
