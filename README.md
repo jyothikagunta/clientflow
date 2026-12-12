@@ -53,25 +53,22 @@ The root `.env` is ignored by Git. Never commit secrets.
 
 The root `render.yaml` defines two services:
 
-- **Backend web service:** installs production dependencies, starts with `npm start`, checks `/api/health`, and mounts a 1 GB persistent disk at `/var/data`. `DATA_DIR=/var/data` stores `/var/data/clientflow.json`. Render's normal filesystem is otherwise ephemeral. Persistent disks require a paid web-service plan; the Blueprint uses `0.5c-512mb`.
+- **Backend web service:** runs from the repository root on Render's free plan, installs production dependencies with `npm ci --omit=dev`, starts with `npm start`, and checks `/api/health`. Its JSON file uses the default `server/data` directory. Free Render services have ephemeral filesystems, so JSON records are not guaranteed to survive restarts or redeploys.
 - **Frontend static site:** builds with `npm ci --include=dev && npm run build` and publishes `client/dist`. Its API base URL is sourced dynamically from the backend's Render URL.
 
 To deploy, push the reviewed repository to GitHub yourself, then create a Render Blueprint from that repository and select the root `render.yaml`. Render generates the bearer token and prompts for `CLIENT_ORIGIN`; enter the exact HTTPS URL of the static site. If you add a custom frontend domain, update the backend's `CLIENT_ORIGIN` to that exact origin in Render and redeploy.
 
 No Render service is created by this repository setup.
 
-## GitHub
+## Push changes to GitHub
 
-This workspace is not currently a Git repository. After reviewing the files, create a repository in GitHub and run these commands from the project root:
+This workspace is already connected to a GitHub remote. After reviewing changes, run these commands from the project root:
 
 ```sh
-git init
-git add .
+git add package.json render.yaml README.md
 git status --short
-git commit -m "Prepare ClientFlow for deployment"
-git branch -M main
-git remote add origin <your-GitHub-repository-url>
-git push -u origin main
+git commit -m "Fix Render backend startup"
+git push origin main
 ```
 
 `.env` and JSON data files are ignored. Confirm no secrets are staged before committing.
