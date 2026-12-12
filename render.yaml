@@ -2,19 +2,13 @@ services:
   - type: web
     name: clientflow-api
     runtime: node
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: clientflow-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /var/data
       - key: MCP_BEARER_TOKEN
         generateValue: true
       - key: MCP_ALLOWED_HOSTS
