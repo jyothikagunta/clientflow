@@ -5,7 +5,7 @@ import { mcpHandler, mcpNodeHandler } from './mcp/handler.js'
 import deliverablesRouter from './routes/deliverables.js'
 import projectsRouter from './routes/projects.js'
 import tasksRouter from './routes/tasks.js'
-import { initializeStorage, readData } from './storage/jsonStorage.js'
+import { initializeStorage } from './storage/postgresStorage.js'
 
 const port = Number(process.env.PORT || 3000)
 const localHosts = process.env.NODE_ENV === 'production' ? [] : ['localhost', '127.0.0.1', '::1']
@@ -73,7 +73,7 @@ app.use((request, response, next) => {
 
 app.get('/api/health', async (_request, response, next) => {
   try {
-    await readData()
+    await initializeStorage()
     response.json({ status: 'ok' })
   } catch (error) {
     next(error)

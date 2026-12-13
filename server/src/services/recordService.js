@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto'
 import { HttpError } from '../errors.js'
-import { findRecord, listRecords, mutateData } from '../storage/jsonStorage.js'
+import {
+  createRecord,
+  deleteRecord,
+  findRecord,
+  listRecords,
+  updateRecord,
+} from '../storage/postgresStorage.js'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const configurations = {
@@ -87,13 +92,6 @@ function normalizeFields(collection, input, current = {}) {
   return normalized
 }
 
-function ensureProjectExists(data, projectId) {
-  const project = data.projects.find((record) => record.id === projectId)
-  if (!project) {
-    throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Referenced project was not found')
-  }
-}
-
 export async function list(collection) {
   assertCollection(collection)
   return listRecords(collection)
@@ -107,53 +105,33 @@ export async function get(collection, id) {
   return record
 }
 
-export function create(collection, input) {
+export async function create(collection, input) {
   assertCollection(collection)
   const fields = normalizeFields(collection, input)
-  return mutateData((data) => {
-    if (collection !== 'projects') ensureProjectExists(data, fields.projectId)
-    const now = new Date().toISOString()
-    const record = { ...fields, id: randomUUID(), createdAt: now, updatedAt: now }
-    data[collection].push(record)
-    return record
-  })
+  return createRecord(collection, fields)
 }
 
-export function update(collection, id, input) {
+export async function update(collection, id, input) {
   assertCollection(collection)
   validateId(id)
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length === 0) {
     throw new HttpError(400, 'INVALID_BODY', 'Request body must contain fields to update')
   }
 
-  return mutateData((data) => {
-    const index = data[collection].findIndex((record) => record.id === id)
-    if (index === -1) throw new HttpError(404, 'NOT_FOUND', `${collection.slice(0, -1)} was not found`)
+  const current = await findRecord(collection, id)
+  if (!current) throw new HttpError(404, 'NOT_FOUND', `${collection.slice(0, -1)} was not found`)
 
-    const current = data[collection][index]
-    const fields = normalizeFields(collection, input, current)
-    if (collection !== 'projects') ensureProjectExists(data, fields.projectId)
-    const updated = { ...current, ...fields, updatedAt: new Date().toISOString() }
-    data[collection][index] = updated
-    return updated
-  })
+  const normalized = normalizeFields(collection, input, current)
+  const fields = Object.fromEntries(Object.keys(input).map((key) => [key, normalized[key]]))
+  const updated = await updateRecord(collection, id, fields)
+  if (!updated) throw new HttpError(404, 'NOT_FOUND', `${collection.slice(0, -1)} was not found`)
+  return updated
 }
 
-export function remove(collection, id) {
+export async function remove(collection, id) {
   assertCollection(collection)
   validateId(id)
-  return mutateData((data) => {
-    const index = data[collection].findIndex((record) => record.id === id)
-    if (index === -1) throw new HttpError(404, 'NOT_FOUND', `${collection.slice(0, -1)} was not found`)
-
-    if (collection === 'projects') {
-      const hasTasks = data.tasks.some((task) => task.projectId === id)
-      const hasDeliverables = data.deliverables.some((item) => item.projectId === id)
-      if (hasTasks || hasDeliverables) {
-        throw new HttpError(409, 'PROJECT_IN_USE', 'Project cannot be deleted while tasks or deliverables are associated')
-      }
-    }
-
-    return data[collection].splice(index, 1)[0]
-  })
+  const deleted = await deleteRecord(collection, id)
+  if (!deleted) throw new HttpError(404, 'NOT_FOUND', `${collection.slice(0, -1)} was not found`)
+  return deleted
 }
