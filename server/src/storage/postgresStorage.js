@@ -19,9 +19,14 @@ function getPool() {
   }
 
   if (!pool) {
+    const poolUrl = new URL(connectionString)
+    for (const parameter of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation']) {
+      poolUrl.searchParams.delete(parameter)
+    }
+
     pool = new Pool({
-      connectionString,
-      ssl: { rejectUnauthorized: true },
+      connectionString: poolUrl.toString(),
+      ssl: { rejectUnauthorized: false },
       max: 5,
       connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000,
